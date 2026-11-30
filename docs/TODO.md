@@ -1,6 +1,12 @@
 # TODO — Snake Dungeon Crawler
 
 
+## Control y ritmo de supervivencia
+
+- [x] Aplicar la cola de dos giros, ajustar Tail Snap y escalar los enemigos nuevos por oleada.
+- [x] Verificar los tiempos de supervivencia por etapa con la suite integrada y documentar la arquitectura en [knowledge.md](../knowledge.md).
+- [ ] Medir en partidas reales la dificultad percibida y la duración total de cada etapa, incluidos el minijefe y el jefe.
+
 ## Completed (Base)
 - [x] File reorganization into 8 system folders (08:08:2026)
 - [x] Documentation system setup (08:08:2026)

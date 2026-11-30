@@ -43,7 +43,11 @@ function abilities.triggerReverseSlither(s)
 
     s.lastMovedDirX = s.dirX
     s.lastMovedDirY = s.dirY
-    s.inputQueue = {}
+    s.inputQueue = s.inputQueue or {}
+    s.inputQueue[1], s.inputQueue[2] = nil, nil
+    s.hasNewInput = false
+    s.previousTurnTime = nil
+    s.pendingTailSnap = false
 
     s.ghost = true
     s.ghostTimer = 1.2

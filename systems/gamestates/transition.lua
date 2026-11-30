@@ -68,40 +68,40 @@ function transition.update(dt)
             worldMod.avanzarSala()
         elseif st.transitionTarget == "siguienteEtapa" then
             worldMod.avanzarEtapa()
-            if st.modo ~= "boss_rush" then achievementsMod.check("stageChanged", {stage = worldMod.etapa}) end
+            achievementsMod.check("stageChanged", {stage = worldMod.etapa})
         elseif st.transitionTarget == "completado" then
             local okM, modesMod = pcall(require, "systems.modes")
             local endless = okM and modesMod and modesMod.current() == "endless"
-            local prof = persistence.getActiveProfile()
-            if prof then
-                prof.stats = prof.stats or {}
-                if not prof.stats.endlessUnlocked then
-                    prof.stats.endlessUnlocked = true
-                    persistence.saveProfiles()
-                end
-                if endless then
-                    local okUi, ui = pcall(require, "ui.ui")
-                    if okUi and ui then
-                        pcall(function() ui.showToast({id = "endless", title = "ABISMO " .. (worldMod.etapa + 1), subtitle = "La mazmorra continua", reward = ""}) end)
-                    end
-                end
-            end
-            if endless then
+            if endless and constants.STAGE_BOSSES_ENABLED == false then
                 st.transitionTarget = "siguienteEtapa"
                 worldMod.avanzarEtapa()
                 achievementsMod.check("stageChanged", {stage = worldMod.etapa})
             else
-                st.mundoCompletado = true
-                if prof and (st.modo == "daily" or st.modo == "diario" or st.dailySeed ~= nil) then
-                    local daily = require("systems.daily")
-                    local result = daily.recordRun(prof, st.puntuacion or 0, worldMod.etapa or 5, 0, nil, worldMod.etapa or 5)
-                    persistence.syncDailyHistory(result)
-                    st.lastDailyResult = result
-                end
-                if st.modo == "pacifista" and st.runNoBomb ~= false and st.runNoShield ~= false then
-                    local okUiP, uiP = pcall(require, "ui.ui")
-                    if okUiP and uiP then
-                        pcall(function() uiP.showToast({id = "pacifista", title = "PACIFISTA COMPLETO", subtitle = "Sin bomba ni escudo", reward = ""}) end)
+                local prof = persistence.getActiveProfile()
+                if endless then
+                    st.transitionTarget = "siguienteEtapa"
+                    worldMod.avanzarEtapa()
+                    achievementsMod.check("stageChanged", {stage = worldMod.etapa})
+                else
+                    if prof then
+                        prof.stats = prof.stats or {}
+                        if not prof.stats.endlessUnlocked then
+                            prof.stats.endlessUnlocked = true
+                            persistence.saveProfiles()
+                        end
+                    end
+                    st.mundoCompletado = true
+                    if prof and (st.modo == "daily" or st.modo == "diario" or st.dailySeed ~= nil) then
+                        local daily = require("systems.daily")
+                        local result = daily.recordRun(prof, st.puntuacion or 0, worldMod.etapa or 5, 0, nil, worldMod.etapa or 5)
+                        persistence.syncDailyHistory(result)
+                        st.lastDailyResult = result
+                    end
+                    if st.modo == "pacifista" and st.runNoBomb ~= false and st.runNoShield ~= false then
+                        local okUiP, uiP = pcall(require, "ui.ui")
+                        if okUiP and uiP then
+                            pcall(function() uiP.showToast({id = "pacifista", title = "PACIFISTA COMPLETO", subtitle = "Sin bomba ni escudo", reward = ""}) end)
+                        end
                     end
                 end
             end

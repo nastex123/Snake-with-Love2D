@@ -303,7 +303,9 @@ function populate.populateRoom(worldOrSnake, snakeOrW, wOrH, hOrObs, obsOrFood, 
     end
 
     -- 5. Boss room spawn (GDD §5 rework: HP de cabezazos, no comidas)
+    if constants.STAGE_BOSSES_ENABLED == false then return end
     local okCore, coreWorld = pcall(require, "core.world")
+    if constants.STAGE_BOSSES_ENABLED == false then return end
     local isBossRush = okCore and coreWorld and coreWorld.state and coreWorld.state.modo == "boss_rush"
     if okCore and coreWorld.state and coreWorld.state.stagePhase then
         -- El controlador de etapas crea los encuentros cuando corresponde.
@@ -339,10 +341,11 @@ function populate.populateRoom(worldOrSnake, snakeOrW, wOrH, hOrObs, obsOrFood, 
     end
 end
 
-function populate.spawnWave(waveIndex, etapa, room, snakeBody, anchoGrilla, altoGrilla, obstaclesMod, enemiesMod)
+function populate.spawnWave(waveIndex, etapa, room, snakeBody, anchoGrilla, altoGrilla, obstaclesMod, enemiesMod, modifier)
     if not enemiesMod or not enemiesMod.spawnAt then return 0 end
     anchoGrilla = anchoGrilla or 20
     altoGrilla = altoGrilla or 14
+    local constants = require("constants")
     local head = snakeBody and snakeBody[1]
     local avoids = {}
     if snakeBody then
@@ -394,14 +397,22 @@ function populate.spawnWave(waveIndex, etapa, room, snakeBody, anchoGrilla, alto
         if gx and gy then
             avoids[#avoids + 1] = {x = gx, y = gy, radius = 2}
             local enemyType = (love.math.random() < 0.6) and "chaser" or "patroller"
+            local params
+            if modifier then
+                local speed = modifier.enemySpeed or 1
+                local interval = enemyType == "chaser"
+                    and math.max(0.15, constants.ENEMY_CHASER_SPEED / speed * (0.90 ^ (math.max(1, etapa or 1) - 1)))
+                    or constants.ENEMY_PATROLLER_SPEED / speed
+                params = {moveInterval = interval}
+            end
             if enemiesMod.addTelegraph then
                 enemiesMod.addTelegraph(gx, gy, 0.8, "spawn", function(t)
                     if enemiesMod and enemiesMod.spawnAt then
-                        enemiesMod.spawnAt(enemyType, t.gx, t.gy)
+                        enemiesMod.spawnAt(enemyType, t.gx, t.gy, params)
                     end
                 end)
             else
-                enemiesMod.spawnAt(enemyType, gx, gy)
+                enemiesMod.spawnAt(enemyType, gx, gy, params)
             end
             placed = placed + 1
         end

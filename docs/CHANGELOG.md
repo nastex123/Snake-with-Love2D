@@ -8,6 +8,11 @@ Categories: feature, fix, refactor, docs, balance, polish
 
 ---
 
+## 30:11:2026
+
+- **feature** (updated - 09:27): Cola de dos giros y Tail Snap basado en pasos ejecutados. La fase de supervivencia escala la velocidad de los refuerzos por oleada y dura 42 segundos en la etapa 4.
+- **docs** (created - 09:27): Se añadió [knowledge.md](../knowledge.md) con el diagrama integral de la rama. Arranque y prueba de capturas sin errores ni advertencias. Suite integrada con 841 pruebas aprobadas.
+
 ## 2026-11-09 (Migracion inicial a etapas)
 
 - Arena unica por etapa con oleadas, mini-jefe, jefe y tienda entre etapas.
