@@ -104,7 +104,7 @@ function GearWaveHUD:draw(currentWave, totalWaves, fontSmall, fontBig, progress)
     local prevFont = love.graphics.getFont()
 
     if fontSmall then love.graphics.setFont(fontSmall) end
-    local label = "OLEADA"
+    local label = "TIEMPO"
     local lw = fontSmall and fontSmall:getWidth(label) or 20
     love.graphics.setColor(0.95, 0.75, 0.25, 0.9)
     love.graphics.print(label, -lw / 2, -14)

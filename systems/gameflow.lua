@@ -137,14 +137,17 @@ function gameflow.iniciarSala(keepInventory)
     end
     local previousScore = keepInventory and st.puntuacion or 0
     gameflow.resetGame(keepInventory)
-    require("systems.stageFlow").start(st)
     worldMod.puntajeSala = 0
     st.puntuacion = previousScore
-    local waveConfig = constants.STAGE_WAVES[worldMod.etapa] or constants.STAGE_WAVES[5]
-    st.waveTotal = waveConfig.count
-    st.waveMaxTimer = waveConfig.interval
-    st.waveCurrent = 1
-    st.waveTimer = st.waveMaxTimer
+    if constants.STAGE_BOSSES_ENABLED == false and st.modo == "boss_rush" then st.modo = "estandar" end
+    require("systems.stageFlow").start(st)
+    if st.modo == "endless" and worldMod.etapa > 5 then
+        local waveConfig = constants.STAGE_WAVES[5]
+        st.waveTotal = waveConfig.count
+        st.waveMaxTimer = waveConfig.duration / waveConfig.count
+        st.waveCurrent = 1
+        st.waveTimer = st.waveMaxTimer
+    end
     mysteryMod.assignStage(worldMod)
     -- Room Mutators (GDD §19): roll antes de poblar (Dual duplica spawns)
     mutatorsMod.apply(worldMod.sala, worldMod.getCurrentRoom())
@@ -152,15 +155,19 @@ function gameflow.iniciarSala(keepInventory)
     mutatorsMod.silentMarkCoins(st.monedas or 0)
     worldMod.populateRoom(st.player.body, st.anchoGrilla, st.altoGrilla, obstaclesMod.pos, foodMod, enemiesMod, obstaclesMod)
     local okRev, roomEvents = pcall(require, "systems.roomEvents")
-    if okRev and roomEvents then roomEvents.roll(worldMod, st, enemiesMod) end
+    if okRev and roomEvents and st.stagePhase ~= "survival" then roomEvents.roll(worldMod, st, enemiesMod) end
     if worldMod.sala == 1 then
         local bName = worldMod.getBiomeName()
         uiMod.addPopup("ETAPA " .. worldMod.etapa .. ": " .. string.upper(bName), math.floor(st.anchoGrilla / 2), math.floor(st.altoGrilla / 2) - 3)
     end
-    if enemiesMod.boss and enemiesMod.boss.alive then
+    if st.stagePhase == "survival" then
+        st.stageTimeLimit = st.waveMaxTimer
+        st.stageTimeRemaining = st.waveTimer
+    end
+    if constants.STAGE_BOSSES_ENABLED ~= false and enemiesMod.boss and enemiesMod.boss.alive then
         uiMod.addPopup("JEFE: CABECEALO CON COMBO x2+ PARA HERIRLO", math.floor(st.anchoGrilla / 2), math.floor(st.altoGrilla / 2) - 2)
     end
-    local mb = enemiesMod.getMiniBoss and enemiesMod.getMiniBoss()
+    local mb = constants.STAGE_BOSSES_ENABLED ~= false and enemiesMod.getMiniBoss and enemiesMod.getMiniBoss()
     if mb and mb.alive then
         uiMod.addPopup("MINI-JEFE: " .. (mb.name or "ELITE"), math.floor(st.anchoGrilla / 2), math.floor(st.altoGrilla / 2) - 2)
         uiMod.addPopup("CABECEALO CON COMBO x2+ PARA HERIRLO", math.floor(st.anchoGrilla / 2), math.floor(st.altoGrilla / 2) - 1)
@@ -187,7 +194,7 @@ function gameflow.iniciarSala(keepInventory)
         sound.play("buttonClick")
     end
     -- Sombra Acechante (GDD §19.65): el espectro reaparece cada sala de la etapa
-    if mutatorsMod.stageShadowActive() then
+    if constants.STAGE_BOSSES_ENABLED ~= false and mutatorsMod.stageShadowActive() then
         local head = st.player.body and st.player.body[1]
         mutatorsMod.data().shadow = mutatorsMod.spawnShadowPos(head, st.anchoGrilla, st.altoGrilla, obstaclesMod.pos)
     end

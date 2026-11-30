@@ -51,11 +51,12 @@ function movement.mover(s, foodPos, anchoGrilla, altoGrilla, obstaclePos, magnet
     if not s or not s.body or #s.body == 0 then return false, false end
     s.inputQueue = s.inputQueue or {}
     -- Medusa (GDD §16.2): direccion bloqueada, la serpiente sigue recto
-    if statusFx.has("medusa") then s.inputQueue = {} end
+    local locked = statusFx.has("medusa")
+    if locked then s.inputQueue[1], s.inputQueue[2] = nil, nil end
 
     s.standstill = false
 
-    if #s.inputQueue == 0 and (Input.isHeld("up") or Input.isHeld("down") or Input.isHeld("left") or Input.isHeld("right")) then
+    if not locked and #s.inputQueue == 0 and (Input.isHeld("up") or Input.isHeld("down") or Input.isHeld("left") or Input.isHeld("right")) then
         local refY = s.lastMovedDirY or s.dirY
         local refX = s.lastMovedDirX or s.dirX
         -- Venom (GDD §16.3): controles invertidos arriba<->abajo, izq<->der
@@ -65,16 +66,19 @@ function movement.mover(s, foodPos, anchoGrilla, altoGrilla, obstaclePos, magnet
             heldUp, heldDown, heldLeft, heldRight = heldDown, heldUp, heldRight, heldLeft
         end
         if heldUp and refY == 0 then
-            table.insert(s.inputQueue, {x = 0, y = -1})
+            movement.encolarDireccion(s, 0, -1)
         elseif heldDown and refY == 0 then
-            table.insert(s.inputQueue, {x = 0, y = 1})
+            movement.encolarDireccion(s, 0, 1)
         elseif heldLeft and refX == 0 then
-            table.insert(s.inputQueue, {x = -1, y = 0})
+            movement.encolarDireccion(s, -1, 0)
         elseif heldRight and refX == 0 then
-            table.insert(s.inputQueue, {x = 1, y = 0})
+            movement.encolarDireccion(s, 1, 0)
         end
     end
 
+    local previousX, previousY = s.lastMovedDirX or s.dirX, s.lastMovedDirY or s.dirY
+    local previousTurnTime = s.previousTurnTime
+    s.previousTurnTime = nil
     if #s.inputQueue > 0 then
         local nextDir = table.remove(s.inputQueue, 1)
         s.dirX = nextDir.x
@@ -314,6 +318,16 @@ function movement.mover(s, foodPos, anchoGrilla, altoGrilla, obstaclePos, magnet
         end
     end
 
+    if (nuevaCabezaX ~= s.body[1].x or nuevaCabezaY ~= s.body[1].y)
+        and (s.dirX ~= previousX or s.dirY ~= previousY) then
+        local now = love.timer.getTime()
+        if previousTurnTime and now - previousTurnTime <= constants.TAIL_SNAP_WINDOW
+            and s.dirX == -s.previousTurnFromX and s.dirY == -s.previousTurnFromY then
+            s.pendingTailSnap = true
+        end
+        s.previousTurnTime = now
+        s.previousTurnFromX, s.previousTurnFromY = previousX, previousY
+    end
     table.insert(s.body, 1, {x = nuevaCabezaX, y = nuevaCabezaY})
 
     -- Baba Slime (GDD item 55): pisar slime ralentiza el paso 1.0s (ver calcSpeed)
@@ -391,70 +405,23 @@ function movement.mover(s, foodPos, anchoGrilla, altoGrilla, obstaclePos, magnet
 end
 
 function movement.encolarDireccion(s, tx, ty)
-    if not s or not tx or not ty then return end
-    if statusFx.has("medusa") then return end
+    if not s or not tx or not ty or math.abs(tx) + math.abs(ty) ~= 1
+        or (tx ~= 0 and ty ~= 0) or statusFx.has("medusa") then return end
     s.inputQueue = s.inputQueue or {}
+    local queue = s.inputQueue
+    local count = #queue
+    if count >= 2 then return end
+    local previous = queue[count]
+    local x = previous and previous.x or s.lastMovedDirX or s.dirX
+    local y = previous and previous.y or s.lastMovedDirY or s.dirY
+    if x * tx + y * ty ~= 0 then return end
 
-    local curX = s.lastMovedDirX or s.dirX
-    local curY = s.lastMovedDirY or s.dirY
-    local qLen = #s.inputQueue
-
-    if qLen == 0 then
-        if tx == curX and ty == curY then return end
-        if (tx == -curX and curX ~= 0) or (ty == -curY and curY ~= 0) then return end
-        if (curX ~= 0 and ty ~= 0 and tx == 0) or (curY ~= 0 and tx ~= 0 and ty == 0) then
-            table.insert(s.inputQueue, {x = tx, y = ty})
-            s.hasNewInput = true
-            s.turnHistory = s.turnHistory or {}
-            local now = love.timer.getTime()
-            table.insert(s.turnHistory, {x = tx, y = ty, fromX = curX, fromY = curY, time = now})
-            if #s.turnHistory > 4 then table.remove(s.turnHistory, 1) end
-        end
-    elseif qLen == 1 then
-        local q1 = s.inputQueue[1]
-        if tx == q1.x and ty == q1.y then return end
-
-        if (curX ~= 0 and ty ~= 0 and tx == 0) or (curY ~= 0 and tx ~= 0 and ty == 0) then
-            s.inputQueue[1] = {x = tx, y = ty}
-            s.hasNewInput = true
-            s.turnHistory = s.turnHistory or {}
-            local now = love.timer.getTime()
-            table.insert(s.turnHistory, {x = tx, y = ty, fromX = curX, fromY = curY, time = now})
-            if #s.turnHistory > 4 then table.remove(s.turnHistory, 1) end
-        elseif (q1.x ~= 0 and ty ~= 0 and tx == 0) or (q1.y ~= 0 and tx ~= 0 and ty == 0) then
-            if not ((tx == -q1.x and q1.x ~= 0) or (ty == -q1.y and q1.y ~= 0)) then
-                table.insert(s.inputQueue, {x = tx, y = ty})
-                s.hasNewInput = true
-                s.turnHistory = s.turnHistory or {}
-                local now = love.timer.getTime()
-                table.insert(s.turnHistory, {x = tx, y = ty, fromX = q1.x, fromY = q1.y, time = now})
-                if #s.turnHistory > 4 then table.remove(s.turnHistory, 1) end
-            end
-        end
-    else
-        local q1 = s.inputQueue[1]
-        if (curX ~= 0 and ty ~= 0 and tx == 0) or (curY ~= 0 and tx ~= 0 and ty == 0) then
-            s.inputQueue[1] = {x = tx, y = ty}
-            s.inputQueue[2] = nil
-            s.hasNewInput = true
-        elseif (q1.x ~= 0 and ty ~= 0 and tx == 0) or (q1.y ~= 0 and tx ~= 0 and ty == 0) then
-            if not ((tx == -q1.x and q1.x ~= 0) or (ty == -q1.y and q1.y ~= 0)) then
-                s.inputQueue[2] = {x = tx, y = ty}
-                s.hasNewInput = true
-            end
-        end
-    end
-
-    if s.turnHistory and #s.turnHistory >= 2 then
-        local now = love.timer.getTime()
-        local t1 = s.turnHistory[#s.turnHistory - 1]
-        local t2 = s.turnHistory[#s.turnHistory]
-        if now - t1.time <= 0.8 then
-            if (t1.fromX == -t2.x and t1.fromX ~= 0) or (t1.fromY == -t2.y and t1.fromY ~= 0) then
-                s.pendingTailSnap = true
-            end
-        end
-    end
+    s.inputSlots = s.inputSlots or {{}, {}}
+    local slots = s.inputSlots
+    local slot = queue[1] == slots[1] and slots[2] or slots[1]
+    slot.x, slot.y = tx, ty
+    queue[count + 1] = slot
+    s.hasNewInput = true
 end
 
 function movement.cambiarDireccion(s, tecla)

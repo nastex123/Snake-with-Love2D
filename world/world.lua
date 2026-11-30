@@ -94,6 +94,8 @@ function world.init()
     coreWorld.set("mundoCompletado", false)
 end
 
+local survivalModifiers = {}
+
 function world.getModifier(stage)
     local s = stage or world.etapa or 1
     if s > 5 then
@@ -102,7 +104,23 @@ function world.getModifier(stage)
             return modesMod.scaleStage(s)
         end
     end
-    return templates.stageModifiers[s] or templates.stageModifiers[5]
+    local base = templates.stageModifiers[s] or templates.stageModifiers[5]
+    local st = coreWorld.state
+    if stage or st.stagePhase ~= "survival" then return base end
+
+    local factors = constants.WAVE_ENEMY_SPEED_FACTORS
+    local factor = factors[st.waveCurrent or 1] or factors[#factors]
+    if factor == 1 then return base end
+
+    survivalModifiers[base] = survivalModifiers[base] or {}
+    local modifiers = survivalModifiers[base]
+    if not modifiers[factor] then
+        local modifier = {}
+        for key, value in pairs(base) do modifier[key] = value end
+        modifier.enemySpeed = base.enemySpeed * factor
+        modifiers[factor] = modifier
+    end
+    return modifiers[factor]
 end
 
 function world.getBiomeData(stage)
@@ -127,6 +145,7 @@ function world.hasWallWrap(stage)
 end
 
 function world.esJefe()
+    if constants.STAGE_BOSSES_ENABLED == false then return false end
     if coreWorld.state.stagePhase then return coreWorld.state.stagePhase == "boss" end
     if coreWorld and coreWorld.state and coreWorld.state.modo == "boss_rush" then
         return (world.sala or 1) >= 6
@@ -136,6 +155,7 @@ function world.esJefe()
 end
 
 function world.isMiniBossRoom()
+    if constants.STAGE_BOSSES_ENABLED == false then return false end
     if coreWorld.state.stagePhase then return coreWorld.state.stagePhase == "miniboss" end
     if coreWorld and coreWorld.state and coreWorld.state.modo == "boss_rush" then
         return (world.sala or 1) <= 5

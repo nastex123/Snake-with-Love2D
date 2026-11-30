@@ -1,6 +1,6 @@
 local modes = {}
 local world = require("core.world")
-modes.LIST = {"estandar", "endless", "rush", "pacifista", "diario", "boss_rush"}
+modes.LIST = {"estandar", "endless", "rush", "pacifista", "diario"}
 
 function modes.isDailyPlayedToday(profile)
     if not profile or not profile.dailyHistory then return false end
@@ -9,6 +9,7 @@ function modes.isDailyPlayedToday(profile)
 end
 
 function modes.isUnlocked(id, profile)
+    if id == "boss_rush" and require("constants").STAGE_BOSSES_ENABLED == false then return false end
     if id == "estandar" then return true end
     if id == "diario" then
         if modes.isDailyPlayedToday(profile) then
@@ -44,6 +45,11 @@ function modes.applyOnStart(st)
     st.runNoShield = true
     st.timeLimit = nil
     st.scoreMultiplier = 1
+    local constants = require("constants")
+    if constants.STAGE_BOSSES_ENABLED == false and m == "boss_rush" then
+        m = "estandar"
+        st.modo = m
+    end
     if m == "rush" then
         local okCfg, cfg = pcall(require, "core.config")
         st.timeLimit = (okCfg and cfg.RUSH_TIME_LIMIT) or 180

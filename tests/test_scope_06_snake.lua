@@ -40,7 +40,7 @@ harness.describe("entities.snake - Initialization and Reset", function()
         harness.assert_equal(0, s.reverseSlitherCooldown)
         harness.assert_equal(0, s.firePepperTimer)
         harness.assert_equal(0, #s.fireTrail)
-        harness.assert_equal(0, #s.turnHistory)
+        harness.assert_equal(0, s.previousTurnTime or 0)
         harness.assert_equal(false, s.pendingTailSnap)
         harness.assert_equal(true, s.standstill)
         harness.assert_equal(false, s.hasNewInput)
@@ -503,22 +503,22 @@ harness.describe("entities.snake - Input Queue and Anti-180 Protection", functio
         harness.assert_equal(0, s.inputQueue[2].y)
     end)
 
-    harness.it("replaces queued direction if player changes mind on same axis", function()
+    harness.it("rejects a reversal relative to the queued direction", function()
         local s = snake.reset() -- moving right
         snake.encolarDireccion(s, 0, -1) -- turn up
         snake.encolarDireccion(s, 0, 1)  -- changed mind: turn down
         harness.assert_equal(1, #s.inputQueue, "queue length remains 1")
         harness.assert_equal(0, s.inputQueue[1].x)
-        harness.assert_equal(1, s.inputQueue[1].y, "replaced with down")
+        harness.assert_equal(-1, s.inputQueue[1].y, "kept up")
     end)
 
-    harness.it("replaces second queued direction if third direction is entered", function()
+    harness.it("keeps the first two directions when the queue is full", function()
         local s = snake.reset()
         snake.encolarDireccion(s, 0, -1) -- up
         snake.encolarDireccion(s, -1, 0) -- left
         snake.encolarDireccion(s, 1, 0)  -- right
         harness.assert_equal(2, #s.inputQueue)
-        harness.assert_equal(1, s.inputQueue[2].x, "second slot replaced with latest intention")
+        harness.assert_equal(-1, s.inputQueue[2].x, "kept left")
     end)
 
     harness.it("detects rapid U-turn and sets pendingTailSnap", function()
@@ -527,12 +527,19 @@ harness.describe("entities.snake - Input Queue and Anti-180 Protection", functio
         s.lastMovedDirY = 0
         snake.encolarDireccion(s, 0, -1) -- turn up from right
         snake.encolarDireccion(s, -1, 0) -- turn left from up
-        harness.assert_true(s.pendingTailSnap, "tail snap detected on rapid U-turn")
+        harness.assert_false(s.pendingTailSnap)
+        local food = {x = 20, y = 20}
+        harness.assert_true(snake.mover(s, food, GRID_W, GRID_H, {}, 0))
+        harness.assert_equal(-1, s.dirY)
+        harness.assert_false(s.pendingTailSnap)
+        harness.assert_true(snake.mover(s, food, GRID_W, GRID_H, {}, 0))
+        harness.assert_equal(-1, s.dirX)
+        harness.assert_true(s.pendingTailSnap, "tail snap detected on executed U-turn")
 
         local snap = snake.checkTailSnap(s)
         harness.assert_not_nil(snap)
-        harness.assert_equal(3, snap.gx, "tail grid x")
-        harness.assert_equal(5, snap.gy, "tail grid y")
+        harness.assert_equal(s.body[#s.body].x, snap.gx, "tail grid x")
+        harness.assert_equal(s.body[#s.body].y, snap.gy, "tail grid y")
         harness.assert_false(s.pendingTailSnap, "cleared after consumption")
     end)
 

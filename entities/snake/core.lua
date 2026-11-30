@@ -21,6 +21,7 @@ function core.reset()
         lastMovedDirX = 1,
         lastMovedDirY = 0,
         inputQueue = {},
+        inputSlots = {{}, {}},
         prevBody = {
             {x = 5, y = 5},
             {x = 4, y = 5},
@@ -39,7 +40,6 @@ function core.reset()
         firePepperTimer = 0,
         slimeSlowTimer = 0,
         fireTrail = {},
-        turnHistory = {},
         pendingTailSnap = false,
         standstill = true,
         hasNewInput = false,

@@ -31,10 +31,37 @@ local function findPosition(st, size)
 end
 
 function stageFlow.start(st)
-    if st.modo == "boss_rush" then
+    if constants.STAGE_BOSSES_ENABLED == false then
+        if st.modo == "boss_rush" then st.modo = "estandar" end
+        st.stagePhase = "survival"
+    elseif st.modo == "boss_rush" then
         st.stagePhase = worldMod.etapa <= 5 and "miniboss" or "boss"
     else
         st.stagePhase = "survival"
+    end
+    if st.stagePhase == "survival" then
+        local waveConfig = constants.STAGE_WAVES[worldMod.etapa] or constants.STAGE_WAVES[5]
+        local duration = constants.STAGE_BOSSES_ENABLED == false
+            and constants.TIMED_LEVEL_DURATION[worldMod.etapa] or waveConfig.duration
+        duration = duration or constants.TIMED_LEVEL_DURATION[#constants.TIMED_LEVEL_DURATION]
+        if st.modo == "endless" and worldMod.etapa > 5
+            or constants.STAGE_BOSSES_ENABLED ~= false then
+            st.waveTotal = waveConfig.count
+            st.waveMaxTimer = waveConfig.duration / waveConfig.count
+        end
+        if constants.STAGE_BOSSES_ENABLED == false then
+            st.stageTimeLimit = duration
+            st.stageTimeRemaining = duration
+        else
+            st.stageTimeLimit = st.waveTotal * st.waveMaxTimer
+            st.stageTimeRemaining = st.waveTimer
+        end
+        st.waveCurrent = 1
+        if constants.STAGE_BOSSES_ENABLED == false and (st.modo ~= "endless" or worldMod.etapa <= 5) then
+            st.waveTotal = 1
+            st.waveMaxTimer = duration
+        end
+        st.waveTimer = st.waveMaxTimer
     end
     st.stageEncounterSpawned = false
 end
@@ -42,9 +69,22 @@ end
 -- Salta una fase desde el depurador; devuelve false para la fase de jefe,
 -- cuya salida debe usar la transicion normal de etapa.
 function stageFlow.skipPhase(st)
+    if constants.STAGE_BOSSES_ENABLED == false and st.stagePhase == "survival" then
+        stageFlow.finishLevel(st)
+        return true
+    end
     if st.stagePhase == "survival" then
         st.waveCurrent = st.waveTotal
         st.waveTimer = 0
+        if constants.STAGE_BOSSES_ENABLED == false and st.modo == "endless"
+            and st.waveCurrent < st.waveTotal then
+            st.waveCurrent = st.waveCurrent + 1
+            st.waveTimer = st.waveMaxTimer
+            populate.spawnWave(st.waveCurrent, worldMod.etapa, worldMod.getCurrentRoom(), st.player.body,
+                st.anchoGrilla, st.altoGrilla, obstacles, enemies, worldMod.getModifier())
+            ui.addPopup("OLEADA " .. st.waveCurrent .. "/" .. st.waveTotal, math.floor(st.anchoGrilla / 2), 2)
+            return
+        end
         return true
     elseif st.stagePhase == "miniboss" then
         if st.modo == "boss_rush" then
@@ -63,19 +103,25 @@ end
 function stageFlow.update(st, dt)
     if not st.stagePhase or st.transitionTarget then return end
     if st.stagePhase == "survival" then
-        st.waveTimer = math.max(0, st.waveTimer - dt)
-        if st.waveTimer > 0 then return end
-        if st.waveCurrent < st.waveTotal then
+        st.stageTimeRemaining = math.max(0, (st.stageTimeRemaining or st.waveTimer) - dt)
+        st.waveTimer = st.stageTimeRemaining
+        if st.stageTimeRemaining > 0 then return end
+        st.waveTimer = 0
+        if constants.STAGE_BOSSES_ENABLED ~= false and st.waveCurrent < st.waveTotal then
             st.waveCurrent = st.waveCurrent + 1
             st.waveTimer = st.waveMaxTimer
             populate.spawnWave(st.waveCurrent, worldMod.etapa, worldMod.getCurrentRoom(), st.player.body,
-                st.anchoGrilla, st.altoGrilla, obstacles, enemies)
+                st.anchoGrilla, st.altoGrilla, obstacles, enemies, worldMod.getModifier())
             ui.addPopup("OLEADA " .. st.waveCurrent .. "/" .. st.waveTotal, math.floor(st.anchoGrilla / 2), 2)
         else
-            require("systems.roomEvents").reset(st)
-            require("systems.mystery").finishStageEvent(worldMod)
-            st.stagePhase = "miniboss"
-            st.stageEncounterSpawned = false
+            if constants.STAGE_BOSSES_ENABLED == false then
+                require("systems.roomEvents").reset(st)
+                require("systems.mystery").finishStageEvent(worldMod)
+                stageFlow.finishLevel(st)
+            else
+                st.stagePhase = "miniboss"
+                st.stageEncounterSpawned = false
+            end
         end
     elseif st.stagePhase == "miniboss" then
         if not st.stageEncounterSpawned then
@@ -111,6 +157,13 @@ function stageFlow.update(st, dt)
             ui.addPopup("JEFE: CABECEALO CON COMBO x2+", x, y)
         end
     end
+end
+
+function stageFlow.finishLevel(st)
+    st.stagePhase = "intermission"
+    st.transitionTarget = worldMod.etapa >= 5 and "completado" or "siguienteEtapa"
+    st.transitionPhase, st.fadeDir = 1, 1
+    st.gameState = constants.GAME_STATE_TRANSITION
 end
 
 return stageFlow

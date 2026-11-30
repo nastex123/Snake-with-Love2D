@@ -44,6 +44,26 @@ harness.describe("Stage progression", function()
         harness.assert_true(worldMod.isLastRoom(), "boss victory advances stage")
     end)
 
+    harness.it("paces survival by stage and scales enemy speed per wave", function()
+        local gameflow = require("systems.gameflow")
+        local st = world.state
+        for stage, duration in ipairs({24, 36, 36, 42, 48}) do
+            worldMod.setEtapa(stage)
+            gameflow.iniciarSala(false)
+            local baseSpeed = worldMod.getModifier(stage).enemySpeed
+            harness.assert_equal(duration, st.waveTotal * st.waveMaxTimer)
+            harness.assert_equal(baseSpeed * 0.8, worldMod.getModifier().enemySpeed)
+            stageFlow.update(st, st.waveMaxTimer)
+            harness.assert_equal(2, st.waveCurrent)
+            harness.assert_equal(baseSpeed * 0.9, worldMod.getModifier().enemySpeed)
+            for _ = 2, st.waveTotal do
+                stageFlow.update(st, st.waveMaxTimer)
+            end
+            harness.assert_equal("miniboss", st.stagePhase)
+            harness.assert_equal(baseSpeed, worldMod.getModifier().enemySpeed)
+        end
+    end)
+
     harness.it("builds a full-size arena with a reproducible random seed", function()
         local arena = require("world.stageArena")
         local first = arena.generate(800, 600, 12345, 1)

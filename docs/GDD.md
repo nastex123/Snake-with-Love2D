@@ -15,7 +15,7 @@
 ### Movement Paradigm: Classic Slither (Movimiento Clásico Continuo)
 - **Avance Automático Continuo**: La serpiente se desplaza continuamente hacia adelante a la velocidad establecida, siguiendo la tradición del arcade clásico. El jugador utiliza `WASD` o las teclas de dirección para orientar el rumbo ortogonal de la serpiente en la cuadrícula.
 - **Entorno Dinámico en Tiempo Real**: El mundo, enemigos, proyectiles, trampas y temporizadores se ejecutan en tiempo real a 60 FPS coordinados con el avance constante de la serpiente.
-- **Input Buffer Inteligente (2-step queue con reemplazo dinámico)**: Permite registrar giros de esquinas rápidas (giros en "L") y rectificar intenciones al instante. Si el jugador presiona una nueva tecla ortogonal antes de ejecutarse el paso, se sobrescribe el comando previo en lugar de descartarlo rígidamente.
+- **Cola de dos giros**: Teclado y táctil registran hasta dos giros y los ejecutan en orden, uno por paso. El juego ignora duplicados, inversiones directas y entradas cuando la cola está llena.
 - **Corner Buffering Acelerado (`CORNER_BUFFER_RATIO = 0.75`)**: Si se registra un giro cuando el paso actual ha superado el 75% del intervalo, el paso se completa de inmediato, eliminando la latencia perceptual en esquinas.
 - **Protección Anti-180° Contextual**: Descarta giros opuestos directos hacia el propio cuello basados en el avance real, sin bloquear secuencias ortogonales rápidas ni giros en "U" de dos tiempos (necesarios para el *Tail Snap*).
 - **Touch / Mobile**: En dispositivos táctiles, los deslizamientos (*swipes*) o toques direccionales reorientan inmediatamente el rumbo de avance continuo.
@@ -46,7 +46,8 @@ Returns 6 values: `vivo, comio, enemyKilled, bossResult, attackHit, comioTwin`
 
 ### Scoring, Survival Streak & Stage Progression
 - **Puntuación desacoplada de la progresión**: el puntaje alimenta el récord, los logros y la economía; no completa una etapa.
-- **Progresión por etapas**: cada etapa exige sobrevivir a su secuencia de oleadas, derrotar a su mini-jefe y vencer al jefe de etapa. El contador de oleada solo activa los siguientes refuerzos.
+- **Progresión por etapas**: cada etapa exige sobrevivir a su secuencia de oleadas, derrotar a su mini-jefe y vencer al jefe de etapa. La supervivencia dura 24, 36, 36, 42 y 48 segundos de juego en las etapas 1 a 5. Estos tiempos cubren las oleadas. Los duelos añaden el tiempo que tarde el jugador en ganar.
+- **Dificultad por oleada**: los enemigos nuevos se generan al 80, 90, 100 o 105 % de la velocidad de su etapa, según la oleada. Los multiplicadores se aplican durante la supervivencia de las primeras cinco etapas.
 - **Rol estratégico de la comida**: ingerir fruta otorga puntos, monedas y combo, además de activar habilidades tácticas. La comida no altera el temporizador de oleada.
 - **Combo System**: Multiplicador por ingestas consecutivas (ventana `COMBO_WINDOW = 8.0s`, multiplicador `COMBO_MULTIPLIER = 0.5`).
 - **Survival Streak**: multiplicador progresivo (+0.1x por etapa consecutiva completada sin morir: x1.0, x1.1, x1.2... x2.0). Aumenta la ganancia de monedas y puntos de expedición.
@@ -99,7 +100,7 @@ Returns 6 values: `vivo, comio, enemyKilled, bossResult, attackHit, comioTwin`
 **Mecánicas Tácticas del Cuerpo y Movimiento**:
 - *Desprendimiento de Cola (Autotomía - Tecla Q / L2)*: Corta los últimos 4 segmentos del cuerpo (mínimo 7 segmentos). La cola desprendida distrae a los Chasers durante 3.0s antes de desintegrarse.
 - *Inversión de Avance (Reverse Slither)*: Durante 3.0s, la cabeza y la cola intercambian roles, avanzando en sentido inverso sin colisión con el cuello.
-- *Onda de Expulsión (Tail Snap)*: Al ejecutar un giro en "U" de 180° en dos ticks consecutivos, la punta de la cola emite una micro-onda que empuja a los enemigos adyacentes 1 celda hacia atrás y los aturde 0.8s.
+- *Onda de Expulsión (Tail Snap)*: Al ejecutar un giro en "U" de 180° en dos pasos consecutivos en un máximo de 0,8 segundos, la punta de la cola emite una micro-onda que empuja a los enemigos adyacentes 1 celda hacia atrás y los aturde 0,8 segundos.
 
 **The Constrictor Loop & Highlight Visual (Propuesta #5)**:
 - Al consumir la *Baya Constrictora*: `constrictTimer = 5.0s` (poder de constricción activo).

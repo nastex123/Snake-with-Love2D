@@ -15,6 +15,7 @@ config.VELOCIDAD_INICIAL = 0.13
 config.VELOCIDAD_MINIMA = 0.05
 config.DURACION_FLASH_COMER = 0.6
 config.CORNER_BUFFER_RATIO = 0.75
+config.TAIL_SNAP_WINDOW = 0.8
 config.INPUT_BUFFER_MAX = 2
 
 config.GAME_STATE_MENU = 0
@@ -439,12 +440,15 @@ config.SKINS = {
     ghost = {name = "Fantasma", primitive = "hex"},
 }
 -- Valores heredados por sala; base central para la futura progresion por etapas.
+config.WAVE_ENEMY_SPEED_FACTORS = {0.80, 0.90, 1.00, 1.05}
 config.STAGE_WAVES = {
-    [1] = {count = 2, interval = 12.0},
-    [2] = {count = 3, interval = 12.0},
-    [3] = {count = 3, interval = 12.0},
-    [4] = {count = 3, interval = 12.0},
-    [5] = {count = 4, interval = 12.0},
+    [1] = {count = 2, duration = 20},
+    [2] = {count = 3, duration = 25},
+    [3] = {count = 3, duration = 30},
+    [4] = {count = 3, duration = 35},
+    [5] = {count = 4, duration = 40},
 }
+config.STAGE_BOSSES_ENABLED = false
+config.TIMED_LEVEL_DURATION = {20, 25, 30, 35, 40}
 
 return config

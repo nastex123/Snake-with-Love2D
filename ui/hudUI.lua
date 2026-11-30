@@ -350,21 +350,21 @@ function hud.drawSlots(ui, slotDisplay)
 
     -- Indicador de oleada con estetica de engranaje (a la derecha del Darksign)
     local okWm2, worldState2 = pcall(require, "core.world")
-    local mbGate2 = enemiesMod and enemiesMod.getMiniBoss and enemiesMod.getMiniBoss()
-    local isMini2 = (worldMod and worldMod.isMiniBossRoom and worldMod.isMiniBossRoom()) or (mbGate2 and mbGate2.alive)
     local wc2 = okWm2 and worldState2 and worldState2.get("waveCurrent")
-    if not isBoss and not isMini2 and wc2 then
+    if (worldState2 and worldState2.state.stagePhase == "survival") and wc2 then
         local wt2 = worldState2.get("waveTotal") or 3
         local wTimer2 = worldState2.get("waveTimer") or 0
         local wMax2 = worldState2.get("waveMaxTimer") or 12.0
-        local progress2 = math.max(0, math.min(1, wTimer2 / (wMax2 > 0 and wMax2 or 12.0)))
+        local totalTime = worldState2.get("stageTimeRemaining") or wTimer2
+        local progress2 = math.max(0, math.min(1, totalTime / math.max(1, worldState2.get("stageTimeLimit") or wMax2)))
         local gearHud = require("ui.gearWaveHud")
         local cx = math.floor(w / 2) + math.floor(46 * s)
         local cy = h - math.floor(23 * s)
         local radius = math.floor(18 * s)
         local fSmall = getCachedFont(math.max(6, math.floor(constants.FONT_SMALL * s)))
         local fBig = getCachedFont(math.max(8, math.floor(constants.FONT_NORMAL * s)))
-        gearHud.draw(cx, cy, radius, wc2, wt2, s, fSmall, fBig, false, love.timer.getDelta(), progress2)
+        local timeLabel = string.format("%ds", math.ceil(totalTime))
+        gearHud.draw(cx, cy, radius, timeLabel, math.ceil(worldState2.get("stageTimeLimit") or wMax2) .. "s", s, fSmall, fBig, false, love.timer.getDelta(), progress2)
     end
 
     love.graphics.setFont(ui.fontNormal)
